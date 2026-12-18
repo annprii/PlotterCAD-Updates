@@ -1,0 +1,160 @@
+<Window x:Class="PlotterCAD.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PlotterCAD" Height="820" Width="1400"
+        MinHeight="600" MinWidth="1000"
+        Background="#252A30" WindowStartupLocation="CenterScreen">
+    <DockPanel>
+        <Menu DockPanel.Dock="Top" Background="#30363D" Foreground="White">
+            <MenuItem Header="_Datei">
+                <MenuItem Header="Neues Projekt" Command="{Binding NewProjectCommand}"/>
+                <Separator/>
+                <MenuItem Header="Projekt speichern" Command="{Binding SaveProjectCommand}"/>
+                <MenuItem Header="Projekt öffnen" IsEnabled="False"/>
+                <Separator/>
+                <MenuItem Header="Beenden" Click="Exit_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Bearbeiten"/>
+            <MenuItem Header="_Ansicht"/>
+            <MenuItem Header="_Einfügen"/>
+            <MenuItem Header="_Zeichnen"/>
+            <MenuItem Header="_Ebenen"/>
+            <MenuItem Header="_Plotter"/>
+            <MenuItem Header="_Hilfe"/>
+        </Menu>
+
+        <ToolBarTray DockPanel.Dock="Top" Background="#3A4149">
+            <ToolBar Background="#3A4149" Foreground="White">
+                <Button Content="Auswahl" Padding="10,5" ToolTip="Objekte auswählen"/>
+                <Button Content="Linie" Padding="10,5" IsEnabled="False"/>
+                <Button Content="Rechteck" Padding="10,5" IsEnabled="False"/>
+                <Button Content="Kreis" Padding="10,5" IsEnabled="False"/>
+                <Separator/>
+                <Button Content="Bild importieren" Padding="10,5" IsEnabled="False"/>
+                <Button Content="Rückgängig" Padding="10,5" IsEnabled="False"/>
+            </ToolBar>
+        </ToolBarTray>
+
+        <StatusBar DockPanel.Dock="Bottom" Background="#30363D" Foreground="#D8DEE5">
+            <StatusBarItem Content="Bereit"/>
+            <Separator/>
+            <StatusBarItem Content="Einheit: mm"/>
+            <Separator/>
+            <StatusBarItem Content="{Binding StatusText}"/>
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock Text="Arduino: Nicht verbunden" Foreground="#E6B85C"/>
+            </StatusBarItem>
+        </StatusBar>
+
+        <Grid Margin="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="235"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="245"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Konstruktionsbaum / Ebenen -->
+            <Border Grid.Column="0" Background="#343A42" CornerRadius="4" Margin="0,0,5,0" Padding="10">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="KONSTRUKTIONSBAUM" Foreground="White"
+                                   FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <TextBlock Text="Projekt" Foreground="#AEB8C2" Margin="0,0,0,6"/>
+                        <TextBlock Text="{Binding Document.Name}" Foreground="White"
+                                   FontWeight="SemiBold" Margin="8,0,0,12"/>
+                        <Separator Background="#59616B" Margin="0,0,0,10"/>
+                        <DockPanel Margin="0,0,0,8">
+                            <TextBlock Text="Zeichenebenen" Foreground="White"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                            <Button Content="+" Command="{Binding AddLayerCommand}"
+                                    DockPanel.Dock="Right" Width="28" Height="25"
+                                    ToolTip="Neue Ebene hinzufügen"/>
+                        </DockPanel>
+                    </StackPanel>
+
+                    <ListBox ItemsSource="{Binding Document.Layers}"
+                             SelectedItem="{Binding SelectedLayer}"
+                             Background="#2B3036" BorderThickness="0"
+                             Foreground="White">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="28"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="28"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsVisible}" VerticalAlignment="Center"
+                                              ToolTip="Ebene ein-/ausblenden"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" Foreground="White"/>
+                                        <TextBlock Text="{Binding Pen.Name}" Foreground="#AEB8C2"
+                                                   FontSize="10"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Width="15" Height="15"
+                                            Background="{Binding Pen.ColorBrush}" CornerRadius="2"
+                                            VerticalAlignment="Center"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Button DockPanel.Dock="Bottom" Content="Ausgewählte Ebene löschen"
+                            Command="{Binding DeleteLayerCommand}" Margin="0,10,0,0"
+                            Padding="5"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Zeichenfläche -->
+            <Border Grid.Column="1" Background="#1E2329" CornerRadius="4" Padding="12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="2D-ZEICHENBEREICH   ·   XY-EBENE"
+                               Foreground="#D8DEE5" FontWeight="SemiBold" Margin="2,0,0,10"/>
+                    <Border Background="#F8F9FA" BorderBrush="#AEB5BD" BorderThickness="1">
+                        <Grid>
+                            <Canvas x:Name="DrawingSurface" ClipToBounds="True">
+                                <Rectangle Canvas.Left="90" Canvas.Top="65" Width="440" Height="300"
+                                           Stroke="#D5DADF" StrokeThickness="1"
+                                           StrokeDashArray="3,3" Fill="Transparent"/>
+                                <TextBlock Canvas.Left="105" Canvas.Top="75"
+                                           Text="Arbeitsfläche – 200 × 150 mm"
+                                           Foreground="#9AA2AA" FontSize="11"/>
+                                <Path Data="M300,150 C260,105 210,155 235,205 C250,235 280,255 300,275 C320,255 350,235 365,205 C390,155 340,105 300,150"
+                                      Stroke="#343A42" StrokeThickness="2.2" Fill="Transparent"/>
+                                <Path Data="M300,275 L260,325 M300,275 L340,325"
+                                      Stroke="#3994D6" StrokeThickness="2.2"/>
+                            </Canvas>
+                        </Grid>
+                    </Border>
+                    <TextBlock DockPanel.Dock="Bottom" Text="Raster: 5 mm     Maßstab: 1:1"
+                               Foreground="#AEB8C2" FontSize="11" Margin="2,8,0,0"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Eigenschaften -->
+            <Border Grid.Column="2" Background="#343A42" CornerRadius="4" Margin="5,0,0,0" Padding="10">
+                <StackPanel>
+                    <TextBlock Text="EIGENSCHAFTEN" Foreground="White"
+                               FontWeight="SemiBold" Margin="0,0,0,14"/>
+                    <TextBlock Text="Ausgewählte Ebene" Foreground="#AEB8C2"/>
+                    <TextBlock Text="{Binding SelectedLayer.Name, TargetNullValue=Keine Auswahl}"
+                               Foreground="White" FontSize="15" Margin="0,4,0,14"/>
+                    <Separator Background="#59616B" Margin="0,0,0,12"/>
+                    <TextBlock Text="Plotter-Stift" Foreground="#AEB8C2"/>
+                    <TextBlock Text="{Binding SelectedLayer.Pen.Name, TargetNullValue—}"
+                               Foreground="White" Margin="0,4,0,12"/>
+                    <TextBlock Text="Linienfarbe" Foreground="#AEB8C2"/>
+                    <Border Height="24" Width="Auto" Background="{Binding SelectedLayer.Pen.ColorBrush}"
+                            CornerRadius="3" Margin="0,5,0,12"/>
+                    <TextBlock Text="Plotter-Zuordnung" Foreground="#AEB8C2"/>
+                    <TextBlock Text="Wird später konfiguriert" Foreground="#D8DEE5"
+                               TextWrapping="Wrap" Margin="0,4,0,12"/>
+                    <Separator Background="#59616B" Margin="0,0,0,12"/>
+                    <TextBlock Text="Dokument" Foreground="#AEB8C2"/>
+                    <TextBlock Text="Einheit: Millimeter" Foreground="White" Margin="0,5,0,4"/>
+                    <TextBlock Text="Arbeitsbereich: 200 × 150 mm" Foreground="White"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>
